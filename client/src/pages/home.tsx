@@ -18,6 +18,8 @@ import { useFormPersistence } from "@/hooks/use-form-persistence";
 import { useSectionState, type SectionId } from "@/hooks/use-section-state";
 import { useSettings, type Settings } from "@/hooks/use-settings";
 import { DEFAULT_SCAN_MODEL } from "@/lib/scan-models";
+import type { EnvironmentReading } from "@/lib/environment-scan";
+import { EnvironmentScan } from "@/components/ui/environment-scan";
 import {
   Zap,
   Copy,
@@ -333,6 +335,7 @@ export default function Home() {
     defaults: SETTINGS_DEFAULTS,
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [scanEpoch, setScanEpoch] = useState(0);
 
   const isQuickMode = useMemo(
     () => new URLSearchParams(window.location.search).get('quick') === '1',
@@ -430,7 +433,17 @@ export default function Home() {
   const handleClearForm = () => {
     form.reset(getDefaultWorkoutValues());
     clearDraft();
+    setScanEpoch((epoch) => epoch + 1); // remounts the photo scan, aborting any scan in flight
     toast({ title: "Form cleared" });
+  };
+
+  const applyEnvironmentReading = (reading: EnvironmentReading) => {
+    if (reading.temperature !== null) {
+      form.setValue("temperature", reading.temperature, { shouldDirty: true });
+    }
+    if (reading.humidity !== null) {
+      form.setValue("humidity", reading.humidity, { shouldDirty: true });
+    }
   };
 
   const handleDownload = async () => {
@@ -1102,6 +1115,14 @@ export default function Home() {
                         onOpenChange={(open) => setSection("environment", open)}
                         hasData={watchedValues.temperature != null || watchedValues.humidity != null}
                       >
+                        {settings.photoScanEnabled && settings.openRouterApiKey && (
+                          <EnvironmentScan
+                            key={scanEpoch}
+                            apiKey={settings.openRouterApiKey}
+                            model={settings.scanModel}
+                            onReading={applyEnvironmentReading}
+                          />
+                        )}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {(["temperature", "humidity"] as const).map((name) => (
                             <FormField
