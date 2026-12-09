@@ -17,6 +17,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useFormPersistence } from "@/hooks/use-form-persistence";
 import { useSectionState, type SectionId } from "@/hooks/use-section-state";
 import { useSettings, type Settings } from "@/hooks/use-settings";
+import { DEFAULT_SCAN_MODEL } from "@/lib/scan-models";
 import {
   Zap,
   Copy,
@@ -61,6 +62,9 @@ const SECTION_DEFAULTS: Record<SectionId, boolean> = {
 
 const SETTINGS_DEFAULTS: Settings = {
   showTrainerRoadMetrics: false,
+  photoScanEnabled: false,
+  openRouterApiKey: "",
+  scanModel: DEFAULT_SCAN_MODEL,
 };
 
 const FIELD_TO_SECTION: Partial<Record<keyof InsertWorkout, SectionId>> = {

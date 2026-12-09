@@ -6,6 +6,9 @@ const SETTINGS_KEY = "pedalnotes-settings-test";
 
 const defaults: Settings = {
   showTrainerRoadMetrics: false,
+  photoScanEnabled: false,
+  openRouterApiKey: "",
+  scanModel: "anthropic/claude-haiku-5.5",
 };
 
 function makeStored(data: Partial<Settings>, version = 1) {
@@ -34,7 +37,60 @@ describe("useSettings", () => {
     localStorage.setItem(SETTINGS_KEY, makeStored({ showTrainerRoadMetrics: true }));
 
     const { result } = renderHookWithDefaults();
-    expect(result.current.settings).toEqual({ showTrainerRoadMetrics: true });
+    expect(result.current.settings).toEqual({ ...defaults, showTrainerRoadMetrics: true });
+  });
+
+  it("restores persisted string and boolean settings", () => {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      makeStored({ photoScanEnabled: true, openRouterApiKey: "sk-or-x", scanModel: "openai/gpt-5-nano" }),
+    );
+
+    const { result } = renderHookWithDefaults();
+    expect(result.current.settings).toEqual({
+      showTrainerRoadMetrics: false,
+      photoScanEnabled: true,
+      openRouterApiKey: "sk-or-x",
+      scanModel: "openai/gpt-5-nano",
+    });
+  });
+
+  it("setSetting persists a string setting", () => {
+    const { result } = renderHookWithDefaults();
+
+    act(() => {
+      result.current.setSetting("openRouterApiKey", "sk-or-y");
+    });
+
+    expect(result.current.settings.openRouterApiKey).toBe("sk-or-y");
+    const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY)!);
+    expect(stored.data.openRouterApiKey).toBe("sk-or-y");
+
+    // A fresh mount (next visit) must read the string back.
+    const { result: remounted } = renderHookWithDefaults();
+    expect(remounted.current.settings.openRouterApiKey).toBe("sk-or-y");
+  });
+
+  it("ignores stored values whose type differs from the default", () => {
+    const wrongTypes = { photoScanEnabled: "yes", openRouterApiKey: 123, scanModel: true } as unknown as Partial<Settings>;
+    localStorage.setItem(SETTINGS_KEY, makeStored(wrongTypes));
+
+    const { result } = renderHookWithDefaults();
+
+    expect(result.current.settings.photoScanEnabled).toBe(false);
+    expect(result.current.settings.openRouterApiKey).toBe("");
+    expect(result.current.settings.scanModel).toBe("anthropic/claude-haiku-5.5");
+  });
+
+  it("settings saved before photo scan existed load with defaults", () => {
+    localStorage.setItem(SETTINGS_KEY, makeStored({ showTrainerRoadMetrics: true }));
+
+    const { result } = renderHookWithDefaults();
+
+    expect(result.current.settings.showTrainerRoadMetrics).toBe(true);
+    expect(result.current.settings.photoScanEnabled).toBe(false);
+    expect(result.current.settings.openRouterApiKey).toBe("");
+    expect(result.current.settings.scanModel).toBe("anthropic/claude-haiku-5.5");
   });
 
   it("setSetting updates a single setting and persists", () => {

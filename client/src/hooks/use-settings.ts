@@ -2,6 +2,9 @@ import { useState } from "react";
 
 export interface Settings {
   showTrainerRoadMetrics: boolean;
+  photoScanEnabled: boolean;
+  openRouterApiKey: string;
+  scanModel: string;
 }
 
 interface PersistedSettings {
@@ -40,8 +43,10 @@ export function useSettings(options: UseSettingsOptions): {
         // Merge: use defaults for missing keys, drop unknown keys
         const merged: Settings = { ...defaults };
         for (const settingKey of Object.keys(defaults) as (keyof Settings)[]) {
-          if (typeof data[settingKey] === "boolean") {
-            merged[settingKey] = data[settingKey];
+          const stored: unknown = data[settingKey];
+          // Accept a stored value only when its type matches the default's type.
+          if (typeof stored === typeof defaults[settingKey]) {
+            Object.assign(merged, { [settingKey]: stored });
           }
         }
         return merged;
