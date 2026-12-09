@@ -106,6 +106,48 @@ describe("CameraCapture", () => {
     expect(track.stop).toHaveBeenCalled();
   });
 
+  it("moves focus into the dialog when it opens", async () => {
+    await renderCamera(makeStream().stream);
+    expect(screen.getByRole("dialog", { name: "Camera" })).toHaveFocus();
+  });
+
+  it("Tab from the last control wraps to the first, and Shift+Tab from the first wraps to the last", async () => {
+    const { video } = await renderCamera(makeStream().stream);
+    fireEvent(video, new Event("playing"));
+    const close = screen.getByRole("button", { name: "Close camera" });
+    const take = shutter();
+
+    take.focus();
+    expect(fireEvent.keyDown(take, { key: "Tab" })).toBe(false); // false = default prevented
+    expect(close).toHaveFocus();
+
+    expect(fireEvent.keyDown(close, { key: "Tab", shiftKey: true })).toBe(false);
+    expect(take).toHaveFocus();
+  });
+
+  it("keeps focus on the close button when it is the only enabled control", async () => {
+    await renderCamera(makeStream().stream); // shutter stays disabled until the video plays
+    const close = screen.getByRole("button", { name: "Close camera" });
+    close.focus();
+
+    fireEvent.keyDown(close, { key: "Tab" });
+
+    expect(close).toHaveFocus();
+  });
+
+  it("restores focus to the element that had it before the camera opened", async () => {
+    const trigger = document.createElement("button");
+    document.body.appendChild(trigger);
+    trigger.focus();
+    const { unmount } = await renderCamera(makeStream().stream);
+    expect(trigger).not.toHaveFocus();
+
+    unmount();
+
+    expect(trigger).toHaveFocus();
+    trigger.remove();
+  });
+
   it("unmounting stops tracks without calling back", async () => {
     const { stream, track } = makeStream();
     const { unmount, onClose, onError, onCapture } = await renderCamera(stream);

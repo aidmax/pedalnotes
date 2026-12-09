@@ -13,6 +13,7 @@ interface CameraCaptureProps {
 // Full-screen in-app viewfinder. The photo only ever exists in memory: a frame is drawn to a
 // canvas on shutter press and the camera is released immediately, on every exit path.
 export function CameraCapture({ onCapture, onClose, onError }: CameraCaptureProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const finishedRef = useRef(false);
@@ -77,6 +78,40 @@ export function CameraCapture({ onCapture, onClose, onError }: CameraCaptureProp
     };
   }, [finish, stopStream]);
 
+  // Modal keyboard behaviour: focus moves into the dialog, Tab stays inside it, and focus returns
+  // to whatever had it before when the viewfinder goes away.
+  useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const dialog = dialogRef.current;
+      if (event.key !== "Tab" || !dialog) return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>("button:not([disabled])"));
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const outside = !dialog.contains(active);
+      if (event.shiftKey && (active === first || active === dialog || outside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || outside)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, []);
+
   function handleShutter() {
     const video = videoRef.current;
     if (!video) return;
@@ -93,7 +128,14 @@ export function CameraCapture({ onCapture, onClose, onError }: CameraCaptureProp
   // Portaled to <body>: outside the form (no accidental submits) and outside the collapsible
   // Environment section, so collapsing that section can never hide a running camera.
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Camera" className="fixed inset-0 z-[60] flex flex-col bg-black">
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Camera"
+      className="fixed inset-0 z-[60] flex flex-col bg-black outline-none"
+    >
       <div className="flex justify-end p-4">
         <button
           type="button"
