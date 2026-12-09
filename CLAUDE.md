@@ -73,7 +73,7 @@ scripts/                              # AWS S3 deployment automation
 - `client/src/components/ui/environment-scan.tsx` - "Scan thermometer" button and its idle → camera → reading flow
 - `client/src/components/ui/camera-capture.tsx` - In-app full-screen viewfinder (nothing is saved to the device)
 - `client/src/lib/environment-scan.ts` - OpenRouter request, response parsing/validation, `scanEnvironment`
-- `client/src/lib/scan-errors.ts` - `ScanError` and the exact user-facing message for every scan failure
+- `client/src/lib/scan-errors.ts` - `ScanError` (exact user-facing message per failure, plus an optional safe `detail` for the log) and `describeError`
 - `client/src/lib/capture-frame.ts` - Camera access, frame → 1280px JPEG capture
 - `client/src/lib/scan-models.ts` - Model dropdown list and `DEFAULT_SCAN_MODEL`
 
@@ -115,7 +115,7 @@ scripts/                              # AWS S3 deployment automation
 - Opt-in (Settings → "Scan environment from photo"); needs an OpenRouter API key pasted into Settings. With it off, the app makes no network calls.
 - Cycling entries only: a "Scan thermometer" button at the top of the Environment section opens an in-app camera (`getUserMedia`, needs HTTPS). Camera-only on purpose: no gallery/file picker, so the photo is never saved to the phone. The frame lives in memory only (1280px JPEG), is sent to OpenRouter (`POST https://openrouter.ai/api/v1/chat/completions`, direct `fetch`, no SDK) and is then dropped; nothing is cached or persisted.
 - The model's answer fills `temperature` and `humidity` through `form.setValue(..., { shouldDirty: true })`. Validation: temperature −40…60 °C (rounded to 1 decimal), humidity 0…100; invalid or `null` fields are left unchanged. A `0` reading is valid (compare with `!== null`).
-- Fails closed: any error leaves the form untouched. Every failure has exact user-facing copy in `lib/scan-errors.ts`. No automatic retries, no telemetry. Failures are also logged with a redacted `console.error` (status and OpenRouter's message); the key and image are never logged. "Clear form", unmounting the section or switching entry type aborts an in-flight scan and discards its answer.
+- Fails closed: any error leaves the form untouched. Every failure has exact user-facing copy in `lib/scan-errors.ts`. No automatic retries, no telemetry. Every failure is logged once, in `EnvironmentScan`, as a `console.error` of the error `code` plus a safe `detail` (HTTP status and OpenRouter's message, camera error name, or why a reading was rejected); the key, the image and the raw model answer are never logged, and the toast text (`ScanError.message`) never includes the detail. "Clear form", unmounting the section or switching entry type aborts an in-flight scan and discards its answer.
 - Stage 2 (not built): split `hrv` into a readiness score and advice, and scan HRV4Training screenshots. See `docs/superpowers/specs/2026-12-09-environment-photo-scan-design.md`.
 
 ### Entry Types

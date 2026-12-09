@@ -1,4 +1,4 @@
-import { scanErrorMessages, ScanError, type ScanErrorCode } from "@/lib/scan-errors";
+import { ScanError, describeError, scanErrorMessages, type ScanErrorCode } from "@/lib/scan-errors";
 import { DEFAULT_SCAN_MODEL } from "@/lib/scan-models";
 
 export const SCAN_TIMEOUT_MS = 30_000;
@@ -81,21 +81,35 @@ function validHumidity(value: unknown): number | null {
   return n !== null && n >= 0 && n <= 100 ? n : null;
 }
 
+function unreadable(reason: string): ScanError {
+  return new ScanError("unreadable", reason);
+}
+
+// Describes a rejected value for the log without echoing arbitrary model text.
+function describeValue(value: unknown): string {
+  if (value === undefined) return "missing";
+  if (value === null) return "null";
+  return typeof value === "number" ? String(value) : typeof value;
+}
+
 export function parseScanResponse(body: unknown): EnvironmentReading {
   const root = asRecord(body);
   const choice = Array.isArray(root?.choices) ? asRecord(root.choices[0]) : null;
   // OpenRouter can report failures inside a 200 body, at the top level or on the choice.
-  if (!root || root.error || !choice || choice.error) throw new ScanError("unreadable");
+  if (root?.error || choice?.error) {
+    throw unreadable(`error in response body - ${errorMessageOf(body) ?? "no message"}`);
+  }
+  if (!root || !choice) throw unreadable("response had no choices");
 
   const content = asRecord(choice.message)?.content;
   const jsonText = typeof content === "string" ? content.match(/\{[\s\S]*\}/)?.[0] : undefined;
-  if (!jsonText) throw new ScanError("unreadable");
+  if (!jsonText) throw unreadable("answer contained no JSON object");
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(jsonText);
   } catch {
-    throw new ScanError("unreadable");
+    throw unreadable("answer JSON could not be parsed");
   }
 
   const fields = asRecord(parsed);
@@ -103,7 +117,11 @@ export function parseScanResponse(body: unknown): EnvironmentReading {
     temperature: validTemperature(fields?.temperature_c),
     humidity: validHumidity(fields?.humidity_percent),
   };
-  if (reading.temperature === null && reading.humidity === null) throw new ScanError("unreadable");
+  if (reading.temperature === null && reading.humidity === null) {
+    throw unreadable(
+      `no usable values (temperature=${describeValue(fields?.temperature_c)}, humidity=${describeValue(fields?.humidity_percent)})`,
+    );
+  }
   return reading;
 }
 
@@ -143,11 +161,11 @@ function errorMessageOf(body: unknown): string | undefined {
   return typeof error?.message === "string" ? error.message : undefined;
 }
 
-// Logs enough context to debug a failed scan locally. Never the key, never the image.
-function logFailure(detail: string, apiKey: string): void {
+// Strips the API key, and anything key-shaped, so a ScanError's detail is safe to log.
+function redact(text: string, apiKey: string): string {
   const key = apiKey.trim();
-  const withoutKey = key ? detail.split(key).join("[redacted]") : detail;
-  console.error("[environment-scan] request failed:", withoutKey.replace(/sk-or-[\w-]+/g, "[redacted]"));
+  const withoutKey = key ? text.split(key).join("[redacted]") : text;
+  return withoutKey.replace(/sk-or-[\w-]+/g, "[redacted]");
 }
 
 export async function scanEnvironment(opts: {
@@ -181,26 +199,23 @@ export async function scanEnvironment(opts: {
     });
     if (!response.ok) {
       const message = errorMessageOf(await response.json().catch(() => undefined));
-      logFailure(`HTTP ${response.status}${message ? ` - ${message}` : ""}`, apiKey);
-      throw new ScanError(statusToCode[response.status] ?? "provider-error");
+      throw new ScanError(
+        statusToCode[response.status] ?? "provider-error",
+        `HTTP ${response.status}${message ? ` - ${message}` : ""}`,
+      );
     }
-    const body: unknown = await response.json();
-    const bodyError = errorMessageOf(body);
-    if (bodyError) logFailure(`error in response body - ${bodyError}`, apiKey);
-    return parseScanResponse(body);
+    return parseScanResponse(await response.json());
   } catch (err) {
-    if (err instanceof ScanError) throw err;
+    if (err instanceof ScanError) {
+      // Every ScanError raised in this block passes through here, so its detail is redacted once.
+      throw err.detail ? new ScanError(err.code, redact(err.detail, apiKey)) : err;
+    }
     if (isAbortError(err)) {
       if (!timedOut) throw err; // the caller cancelled: let them ignore it
-      logFailure(`no answer within ${SCAN_TIMEOUT_MS} ms`, apiKey);
-      throw new ScanError("timeout");
+      throw new ScanError("timeout", `no answer within ${SCAN_TIMEOUT_MS} ms`);
     }
-    if (err instanceof SyntaxError) {
-      logFailure("response body was not JSON", apiKey);
-      throw new ScanError("unreadable");
-    }
-    logFailure(`request error - ${err instanceof Error ? err.message : String(err)}`, apiKey);
-    throw new ScanError("network");
+    if (err instanceof SyntaxError) throw new ScanError("unreadable", "response body was not JSON");
+    throw new ScanError("network", redact(`request error - ${describeError(err)}`, apiKey));
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", onCallerAbort);

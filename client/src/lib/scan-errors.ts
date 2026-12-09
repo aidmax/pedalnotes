@@ -41,10 +41,18 @@ export const scanErrorMessages: Record<ScanErrorCode, string> = {
 
 export class ScanError extends Error {
   readonly code: ScanErrorCode;
+  // Safe diagnostic for the console only (HTTP status, camera error name, why a reading was rejected).
+  // Never the API key, the image or the raw model answer; the user-facing `message` never includes it.
+  readonly detail?: string;
 
-  constructor(code: ScanErrorCode) {
+  constructor(code: ScanErrorCode, detail?: string) {
     super(scanErrorMessages[code]);
     this.name = "ScanError";
     this.code = code;
+    this.detail = detail;
   }
+}
+
+export function describeError(err: unknown): string {
+  return err instanceof Error ? `${err.name}: ${err.message}` : String(err);
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { captureFrame, openCamera } from "@/lib/capture-frame";
-import { ScanError } from "@/lib/scan-errors";
+import { ScanError, describeError } from "@/lib/scan-errors";
 
 interface CameraCaptureProps {
   onCapture: (dataUrl: string) => void;
@@ -41,10 +41,11 @@ export function CameraCapture({ onCapture, onClose, onError }: CameraCaptureProp
     finishedRef.current = false;
     let cancelled = false;
 
-    const interrupted = () =>
-      finish(() => callbacksRef.current.onError(new ScanError("camera-interrupted")));
+    const interrupted = (detail: string) =>
+      finish(() => callbacksRef.current.onError(new ScanError("camera-interrupted", detail)));
+    const onTrackEnded = () => interrupted("camera track ended");
     const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") interrupted();
+      if (document.visibilityState === "hidden") interrupted("page was hidden");
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
     const onKeyDown = (event: KeyboardEvent) => {
@@ -60,13 +61,13 @@ export function CameraCapture({ onCapture, onClose, onError }: CameraCaptureProp
           return;
         }
         streamRef.current = stream;
-        stream.getTracks().forEach((track) => track.addEventListener("ended", interrupted));
+        stream.getTracks().forEach((track) => track.addEventListener("ended", onTrackEnded));
         if (videoRef.current) videoRef.current.srcObject = stream;
       })
       .catch((err: unknown) => {
         if (cancelled) return;
         finish(() =>
-          callbacksRef.current.onError(err instanceof ScanError ? err : new ScanError("camera-unavailable")),
+          callbacksRef.current.onError(err instanceof ScanError ? err : new ScanError("camera-unavailable", describeError(err))),
         );
       });
 
@@ -120,7 +121,7 @@ export function CameraCapture({ onCapture, onClose, onError }: CameraCaptureProp
       finish(() => callbacksRef.current.onCapture(dataUrl));
     } catch (err) {
       finish(() =>
-        callbacksRef.current.onError(err instanceof ScanError ? err : new ScanError("capture-failed")),
+        callbacksRef.current.onError(err instanceof ScanError ? err : new ScanError("capture-failed", describeError(err))),
       );
     }
   }

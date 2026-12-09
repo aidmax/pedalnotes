@@ -223,6 +223,51 @@ describe("CameraCapture", () => {
     expect(onError).toHaveBeenCalledTimes(1);
   });
 
+  it("explains why the camera was interrupted", async () => {
+    const first = makeStream();
+    const ended = await renderCamera(first.stream);
+    act(() => first.listeners.ended());
+    expect(ended.onError).toHaveBeenCalledWith(
+      expect.objectContaining({ code: "camera-interrupted", detail: expect.stringContaining("track ended") }),
+    );
+    ended.unmount();
+
+    const second = makeStream();
+    const hidden = await renderCamera(second.stream);
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(hidden.onError).toHaveBeenCalledWith(
+      expect.objectContaining({ code: "camera-interrupted", detail: expect.stringContaining("hidden") }),
+    );
+  });
+
+  it("wraps an unexpected openCamera rejection as camera-unavailable with its description", async () => {
+    vi.mocked(openCamera).mockRejectedValue(new Error("weird failure"));
+    const handlers = { onCapture: vi.fn(), onClose: vi.fn(), onError: vi.fn() };
+
+    render(<CameraCapture {...handlers} />);
+
+    await waitFor(() =>
+      expect(handlers.onError).toHaveBeenCalledWith(
+        expect.objectContaining({ code: "camera-unavailable", detail: "Error: weird failure" }),
+      ),
+    );
+  });
+
+  it("wraps an unexpected capture error as capture-failed with its description", async () => {
+    vi.mocked(captureFrame).mockImplementation(() => {
+      throw new Error("boom");
+    });
+    const { video, onError } = await renderCamera(makeStream().stream);
+    fireEvent(video, new Event("playing"));
+
+    fireEvent.click(shutter());
+
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: "capture-failed", detail: "Error: boom" }));
+  });
+
   it("capture failure reports capture-failed and still stops tracks", async () => {
     vi.mocked(captureFrame).mockImplementation(() => {
       throw new ScanError("capture-failed");

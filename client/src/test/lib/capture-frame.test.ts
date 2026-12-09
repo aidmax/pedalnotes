@@ -126,3 +126,39 @@ describe("openCamera", () => {
     await expect(openCamera()).rejects.toMatchObject({ name: "ScanError", code: "camera-denied" });
   });
 });
+
+describe("diagnostic detail", () => {
+  const detailOf = (run: () => unknown): string | undefined => {
+    try {
+      run();
+    } catch (error) {
+      return (error as ScanError).detail;
+    }
+    return undefined;
+  };
+
+  it("describes why a capture failed", () => {
+    expect(detailOf(() => captureFrame(video(0, 0), () => fakeCanvas().canvas))).toContain("no frame");
+    expect(detailOf(() => captureFrame(video(4000, 3000), () => fakeCanvas({ context: null }).canvas))).toContain(
+      "2D context",
+    );
+    expect(detailOf(() => captureFrame(video(4000, 3000), () => fakeCanvas({ dataUrl: "data:," }).canvas))).toContain(
+      "encode",
+    );
+  });
+
+  it("keeps the original camera error name and message", () => {
+    expect(mapCameraError(new DOMException("Permission denied", "NotAllowedError")).detail).toBe(
+      "NotAllowedError: Permission denied",
+    );
+    expect(mapCameraError(new DOMException("too strict", "OverconstrainedError")).detail).toContain(
+      "OverconstrainedError",
+    );
+    expect(mapCameraError("boom").detail).toBe("boom");
+  });
+
+  it("explains a missing mediaDevices", async () => {
+    setMediaDevices(undefined);
+    await expect(openCamera()).rejects.toMatchObject({ detail: expect.stringContaining("mediaDevices") });
+  });
+});

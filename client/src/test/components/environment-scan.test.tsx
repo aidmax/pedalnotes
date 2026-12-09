@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { EnvironmentScan } from "@/components/ui/environment-scan";
 import { scanEnvironment, type EnvironmentReading } from "@/lib/environment-scan";
 import { scanErrorMessages, ScanError } from "@/lib/scan-errors";
@@ -15,7 +15,7 @@ vi.mock("@/components/ui/camera-capture", async () => {
       <div>
         <button onClick={() => props.onCapture("data:image/jpeg;base64,AAA")}>stub-capture</button>
         <button onClick={props.onClose}>stub-close</button>
-        <button onClick={() => props.onError(new StubScanError("camera-denied"))}>stub-error</button>
+        <button onClick={() => props.onError(new StubScanError("camera-denied", "NotAllowedError: Permission denied"))}>stub-error</button>
       </div>
     ),
   };
@@ -27,6 +27,7 @@ vi.mock("@/lib/environment-scan", async () => {
 });
 
 const READING: EnvironmentReading = { temperature: 19, humidity: 29 };
+let consoleError: MockInstance;
 const IMAGE = "data:image/jpeg;base64,AAA";
 
 function renderScan() {
@@ -59,6 +60,7 @@ function abortAwareScan() {
 beforeEach(() => {
   toast.mockReset();
   vi.mocked(scanEnvironment).mockReset();
+  consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -208,5 +210,75 @@ describe("EnvironmentScan", () => {
     expect(signal?.aborted).toBe(true);
     expect(onReading).not.toHaveBeenCalled();
     expect(toast).not.toHaveBeenCalled();
+  });
+});
+
+describe("EnvironmentScan failure logging", () => {
+  const logged = () => consoleError.mock.calls.map((call) => call.join(" ")).join("\n");
+
+  it("logs a camera error once with its code and detail", () => {
+    renderScan();
+    startScan();
+
+    fireEvent.click(screen.getByText("stub-error"));
+
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    expect(logged()).toContain("camera-denied");
+    expect(logged()).toContain("NotAllowedError: Permission denied");
+  });
+
+  it("logs an unreadable answer once with its reason", async () => {
+    vi.mocked(scanEnvironment).mockRejectedValue(
+      new ScanError("unreadable", "no usable values (temperature=75, humidity=null)"),
+    );
+    renderScan();
+
+    startScan();
+    capture();
+
+    await waitFor(() => expect(consoleError).toHaveBeenCalledTimes(1));
+    expect(logged()).toContain("unreadable");
+    expect(logged()).toContain("temperature=75");
+  });
+
+  it("logs an unexpected error once as provider-error with its description", async () => {
+    vi.mocked(scanEnvironment).mockRejectedValue(new Error("boom"));
+    renderScan();
+
+    startScan();
+    capture();
+
+    await waitFor(() => expect(consoleError).toHaveBeenCalledTimes(1));
+    expect(logged()).toContain("provider-error");
+    expect(logged()).toContain("Error: boom");
+  });
+
+  it("logs an offline attempt", () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    renderScan();
+
+    startScan();
+
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    expect(logged()).toContain("offline");
+  });
+
+  it("logs nothing on success, close or cancel", async () => {
+    vi.mocked(scanEnvironment).mockResolvedValue(READING);
+    const { onReading } = renderScan();
+    startScan();
+    capture();
+    await waitFor(() => expect(onReading).toHaveBeenCalled());
+
+    startScan();
+    fireEvent.click(screen.getByText("stub-close"));
+
+    abortAwareScan();
+    startScan();
+    capture();
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel scan" }));
+    await waitFor(() => expect(scanButton()).toBeEnabled());
+
+    expect(consoleError).not.toHaveBeenCalled();
   });
 });

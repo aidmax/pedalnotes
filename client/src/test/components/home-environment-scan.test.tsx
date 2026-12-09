@@ -129,6 +129,12 @@ describe("Home environment photo scan", () => {
     await waitFor(() => expect(scanButton()).toBeEnabled());
     expect(temperature().value).toBe("18");
     expect(humidity().value).toBe("");
+    // One redacted log line for the failure, never the key.
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    const logged = JSON.stringify(consoleError.mock.calls);
+    expect(logged).toContain("invalid-key");
+    expect(logged).toContain("401");
+    expect(logged).not.toContain("sk-or-test");
   });
 
   it("Clear form during a scan discards the late answer", async () => {

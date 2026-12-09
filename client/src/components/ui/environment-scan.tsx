@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { CameraCapture } from "@/components/ui/camera-capture";
 import { useToast } from "@/hooks/use-toast";
 import { readingMessage, scanEnvironment, type EnvironmentReading } from "@/lib/environment-scan";
-import { ScanError } from "@/lib/scan-errors";
+import { ScanError, describeError } from "@/lib/scan-errors";
 
 interface EnvironmentScanProps {
   apiKey: string;
@@ -32,8 +32,11 @@ export function EnvironmentScan({ apiKey, model, onReading }: EnvironmentScanPro
     };
   }, []);
 
+  // The one place every scan failure is reported: a toast for the user and a console line for
+  // debugging (error code plus its safe detail; never the key, the image or the raw answer).
   function showError(err: unknown) {
-    const error = err instanceof ScanError ? err : new ScanError("provider-error");
+    const error = err instanceof ScanError ? err : new ScanError("provider-error", describeError(err));
+    console.error("[environment-scan]", error.detail ? `${error.code}: ${error.detail}` : error.code);
     toast({ title: "Scan failed", description: error.message, variant: "destructive" });
   }
 

@@ -219,65 +219,117 @@ describe("scanEnvironment outcomes", () => {
   });
 });
 
-describe("failure logging", () => {
-  const logged = () => JSON.stringify(consoleError.mock.calls);
-
-  it("logs the status and OpenRouter's message for an HTTP failure, with the key redacted", async () => {
+describe("failure detail", () => {
+  it("carries the HTTP status and OpenRouter's message with the key redacted, apart from the user message", async () => {
     const fetchFn = respond(401, { error: { message: "bad key sk-or-secret" } });
 
-    await scanEnvironment({ apiKey: "sk-or-secret", model: "m", imageDataUrl: IMAGE, fetchFn }).catch(() => {});
+    const error = (await scanEnvironment({
+      apiKey: "sk-or-secret",
+      model: "m",
+      imageDataUrl: IMAGE,
+      fetchFn,
+    }).catch((e: unknown) => e)) as ScanError;
 
-    expect(consoleError).toHaveBeenCalledTimes(1);
-    expect(logged()).toContain("401");
-    expect(logged()).toContain("bad key");
-    expect(logged()).toContain("[redacted]");
-    expect(logged()).not.toContain("sk-or-secret");
+    expect(error).toBeInstanceOf(ScanError);
+    expect(error.detail).toContain("401");
+    expect(error.detail).toContain("bad key");
+    expect(error.detail).toContain("[redacted]");
+    expect(error.detail).not.toContain("sk-or-secret");
+    expect(error.message).toBe(scanErrorMessages["invalid-key"]);
   });
 
   it("redacts key-shaped strings even when they are not the configured key", async () => {
     const fetchFn = respond(400, { error: { message: "token sk-or-v1-abc123 is invalid" } });
 
-    await scanEnvironment({ apiKey: "another-key", model: "m", imageDataUrl: IMAGE, fetchFn }).catch(() => {});
+    const error = (await scanEnvironment({ apiKey: "another-key", model: "m", imageDataUrl: IMAGE, fetchFn }).catch(
+      (e: unknown) => e,
+    )) as ScanError;
 
-    expect(logged()).toContain("is invalid");
-    expect(logged()).not.toContain("sk-or-v1-abc123");
+    expect(error.detail).toContain("is invalid");
+    expect(error.detail).not.toContain("sk-or-v1-abc123");
   });
 
-  it("logs an error reported inside an HTTP 200 body", async () => {
+  it("carries an error reported inside an HTTP 200 body", async () => {
     const fetchFn = respond(200, { error: { message: "upstream failed" } });
 
-    await scanEnvironment({ apiKey: "k", model: "m", imageDataUrl: IMAGE, fetchFn }).catch(() => {});
-
-    expect(logged()).toContain("upstream failed");
+    await expect(scanEnvironment({ apiKey: "k", model: "m", imageDataUrl: IMAGE, fetchFn })).rejects.toMatchObject({
+      code: "unreadable",
+      detail: expect.stringContaining("upstream failed"),
+    });
   });
 
-  it("logs a network failure", async () => {
+  it("carries a network failure's message", async () => {
     const fetchFn = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
 
-    await scanEnvironment({ apiKey: "k", model: "m", imageDataUrl: IMAGE, fetchFn }).catch(() => {});
-
-    expect(logged()).toContain("Failed to fetch");
+    await expect(scanEnvironment({ apiKey: "k", model: "m", imageDataUrl: IMAGE, fetchFn })).rejects.toMatchObject({
+      code: "network",
+      detail: expect.stringContaining("Failed to fetch"),
+    });
   });
 
-  it("does not log on success or when the caller cancels", async () => {
+  it("carries the timeout", async () => {
+    vi.useFakeTimers();
+    const promise = scanEnvironment({ apiKey: "k", model: "m", imageDataUrl: IMAGE, fetchFn: abortAwareFetch() });
+    const assertion = expect(promise).rejects.toMatchObject({
+      code: "timeout",
+      detail: expect.stringContaining(String(SCAN_TIMEOUT_MS)),
+    });
+    await vi.advanceTimersByTimeAsync(SCAN_TIMEOUT_MS);
+    await assertion;
+  });
+
+  it("carries a response body that is not JSON", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(new Response("<html>oops</html>", { status: 200 }));
+
+    await expect(scanEnvironment({ apiKey: "k", model: "m", imageDataUrl: IMAGE, fetchFn })).rejects.toMatchObject({
+      code: "unreadable",
+      detail: expect.stringContaining("not JSON"),
+    });
+  });
+
+  it("never logs to the console itself: the component logs each failure once", async () => {
     await scanEnvironment({
       apiKey: "k",
       model: "m",
       imageDataUrl: IMAGE,
-      fetchFn: respond(200, ok('{"temperature_c":19,"humidity_percent":29}')),
-    });
-    const controller = new AbortController();
-    const cancelled = scanEnvironment({
+      fetchFn: respond(401, { error: { message: "x" } }),
+    }).catch(() => {});
+    await scanEnvironment({
       apiKey: "k",
       model: "m",
       imageDataUrl: IMAGE,
-      signal: controller.signal,
-      fetchFn: abortAwareFetch(),
-    });
-    controller.abort();
-    await cancelled.catch(() => {});
+      fetchFn: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    }).catch(() => {});
 
     expect(consoleError).not.toHaveBeenCalled();
+  });
+});
+
+describe("parseScanResponse detail", () => {
+  const reasonFor = (body: unknown): string => {
+    try {
+      parseScanResponse(body);
+    } catch (error) {
+      return (error as ScanError).detail ?? "";
+    }
+    return "NO ERROR THROWN";
+  };
+
+  it.each<[string, unknown, string[]]>([
+    ["unusable values", ok('{"temperature_c":75,"humidity_percent":null}'), ["temperature=75", "humidity=null"]],
+    ["missing values", ok("{}"), ["temperature=missing", "humidity=missing"]],
+    ["no JSON object", ok("I can't see a display"), ["no JSON object"]],
+    ["unparseable JSON", ok("{not json}"), ["could not be parsed"]],
+    ["empty choices", { choices: [] }, ["no choices"]],
+    ["error object on the choice", { choices: [{ error: { message: "provider failed" } }] }, ["provider failed"]],
+    ["top-level error object", { error: { message: "upstream failed" } }, ["upstream failed"]],
+  ])("explains an unreadable answer: %s", (_label, body, parts) => {
+    const detail = reasonFor(body);
+    for (const part of parts) expect(detail).toContain(part);
+  });
+
+  it("never includes the raw model text", () => {
+    expect(reasonFor(ok("My private thoughts are not JSON"))).not.toContain("private thoughts");
   });
 });
 
