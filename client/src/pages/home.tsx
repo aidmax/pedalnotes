@@ -678,8 +678,8 @@ export default function Home() {
         <SettingsPanel
           open={settingsOpen}
           onOpenChange={setSettingsOpen}
-          showTrainerRoadMetrics={settings.showTrainerRoadMetrics}
-          onShowTrainerRoadMetricsChange={(value) => setSetting("showTrainerRoadMetrics", value)}
+          settings={settings}
+          onSettingChange={setSetting}
         />
       </div>
     );
@@ -1555,8 +1555,8 @@ export default function Home() {
       <SettingsPanel
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
-        showTrainerRoadMetrics={settings.showTrainerRoadMetrics}
-        onShowTrainerRoadMetricsChange={(value) => setSetting("showTrainerRoadMetrics", value)}
+        settings={settings}
+        onSettingChange={setSetting}
       />
     </div>
   );
