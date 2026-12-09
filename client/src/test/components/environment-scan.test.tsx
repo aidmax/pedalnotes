@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EnvironmentScan } from "@/components/ui/environment-scan";
 import { scanEnvironment, type EnvironmentReading } from "@/lib/environment-scan";
-import { SCAN_ERROR_MESSAGES, ScanError } from "@/lib/scan-errors";
+import { scanErrorMessages, ScanError } from "@/lib/scan-errors";
 
 const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
 
@@ -74,7 +74,7 @@ describe("EnvironmentScan", () => {
 
     expect(toast).toHaveBeenCalledWith({
       title: "Scan failed",
-      description: SCAN_ERROR_MESSAGES.offline,
+      description: scanErrorMessages.offline,
       variant: "destructive",
     });
     expect(screen.queryByText("stub-capture")).toBeNull();
@@ -111,7 +111,7 @@ describe("EnvironmentScan", () => {
 
     expect(toast).toHaveBeenCalledWith({
       title: "Scan failed",
-      description: SCAN_ERROR_MESSAGES["camera-denied"],
+      description: scanErrorMessages["camera-denied"],
       variant: "destructive",
     });
     expect(screen.queryByText("stub-error")).toBeNull();
@@ -139,7 +139,7 @@ describe("EnvironmentScan", () => {
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith({
         title: "Scan failed",
-        description: SCAN_ERROR_MESSAGES["invalid-key"],
+        description: scanErrorMessages["invalid-key"],
         variant: "destructive",
       }),
     );
@@ -157,7 +157,7 @@ describe("EnvironmentScan", () => {
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith({
         title: "Scan failed",
-        description: SCAN_ERROR_MESSAGES["provider-error"],
+        description: scanErrorMessages["provider-error"],
         variant: "destructive",
       }),
     );

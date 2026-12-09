@@ -6,7 +6,7 @@ import {
   readingMessage,
   scanEnvironment,
 } from "@/lib/environment-scan";
-import { ScanError, SCAN_ERROR_MESSAGES, type ScanErrorCode } from "@/lib/scan-errors";
+import { ScanError, scanErrorMessages, type ScanErrorCode } from "@/lib/scan-errors";
 import { DEFAULT_SCAN_MODEL } from "@/lib/scan-models";
 
 const IMAGE = "data:image/jpeg;base64,AAAA";
@@ -160,7 +160,7 @@ describe("scanEnvironment outcomes", () => {
     const fetchFn = respond(status, { error: { message: "nope" } });
     const failure = scanEnvironment({ apiKey: "k", model: "m", imageDataUrl: IMAGE, fetchFn });
     await expect(failure).rejects.toBeInstanceOf(ScanError);
-    await expect(failure).rejects.toMatchObject({ code, message: SCAN_ERROR_MESSAGES[code] });
+    await expect(failure).rejects.toMatchObject({ code, message: scanErrorMessages[code] });
   });
 
   it("treats an error reported inside an HTTP 200 body as unreadable", async () => {

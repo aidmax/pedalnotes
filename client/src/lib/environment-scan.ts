@@ -1,4 +1,4 @@
-import { SCAN_ERROR_MESSAGES, ScanError, type ScanErrorCode } from "@/lib/scan-errors";
+import { scanErrorMessages, ScanError, type ScanErrorCode } from "@/lib/scan-errors";
 import { DEFAULT_SCAN_MODEL } from "@/lib/scan-models";
 
 export const SCAN_TIMEOUT_MS = 30_000;
@@ -117,10 +117,10 @@ export function readingMessage({ temperature, humidity }: EnvironmentReading): s
   if (humidity !== null) {
     return `Read ${humidity} %. Couldn't read temperature — enter it by hand.`;
   }
-  return SCAN_ERROR_MESSAGES.unreadable;
+  return scanErrorMessages.unreadable;
 }
 
-const STATUS_TO_CODE: Record<number, ScanErrorCode> = {
+const statusToCode: Record<number, ScanErrorCode> = {
   400: "model-unsupported",
   401: "invalid-key",
   402: "no-credit",
@@ -164,7 +164,7 @@ export async function scanEnvironment(opts: {
       body: JSON.stringify(buildScanRequestBody(model, imageDataUrl)),
       signal: controller.signal,
     });
-    if (!response.ok) throw new ScanError(STATUS_TO_CODE[response.status] ?? "provider-error");
+    if (!response.ok) throw new ScanError(statusToCode[response.status] ?? "provider-error");
     return parseScanResponse(await response.json());
   } catch (err) {
     if (err instanceof ScanError) throw err;

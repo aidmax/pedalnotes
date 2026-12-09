@@ -17,7 +17,7 @@ export type ScanErrorCode =
   | "provider-error"
   | "unreadable";
 
-export const SCAN_ERROR_MESSAGES: Record<ScanErrorCode, string> = {
+export const scanErrorMessages: Record<ScanErrorCode, string> = {
   offline: "Scanning needs a connection. Enter the values by hand.",
   "camera-unavailable": "The camera isn't available here. Enter the values by hand.",
   "camera-denied":
@@ -43,7 +43,7 @@ export class ScanError extends Error {
   readonly code: ScanErrorCode;
 
   constructor(code: ScanErrorCode) {
-    super(SCAN_ERROR_MESSAGES[code]);
+    super(scanErrorMessages[code]);
     this.name = "ScanError";
     this.code = code;
   }

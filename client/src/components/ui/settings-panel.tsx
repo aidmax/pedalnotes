@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type { Settings } from "@/hooks/use-settings";
-import { SCAN_MODELS } from "@/lib/scan-models";
+import { scanModels } from "@/lib/scan-models";
 
 const FOCUSABLE_SELECTOR =
   'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -60,7 +60,7 @@ export function SettingsPanel({
 }: SettingsPanelProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const [customSelected, setCustomSelected] = useState(
-    () => !SCAN_MODELS.some((m) => m.id === settings.scanModel),
+    () => !scanModels.some((m) => m.id === settings.scanModel),
   );
 
   useEffect(() => {
@@ -185,7 +185,7 @@ export function SettingsPanel({
                   }}
                   className={FIELD_CLASS}
                 >
-                  {SCAN_MODELS.map((model) => (
+                  {scanModels.map((model) => (
                     <option key={model.id} value={model.id}>
                       {model.label}
                     </option>

@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsPanel } from "@/components/ui/settings-panel";
 import type { Settings } from "@/hooks/use-settings";
-import { DEFAULT_SCAN_MODEL, SCAN_MODELS } from "@/lib/scan-models";
+import { DEFAULT_SCAN_MODEL, scanModels } from "@/lib/scan-models";
 
 const base: Settings = {
   showTrainerRoadMetrics: false,
@@ -62,8 +62,8 @@ describe("SettingsPanel", () => {
     renderPanel({ photoScanEnabled: true });
     const select = screen.getByLabelText("Scan model") as HTMLSelectElement;
     const options = Array.from(select.options);
-    expect(options.map((o) => o.value)).toEqual([...SCAN_MODELS.map((m) => m.id), "__custom__"]);
-    expect(SCAN_MODELS).toHaveLength(5);
+    expect(options.map((o) => o.value)).toEqual([...scanModels.map((m) => m.id), "__custom__"]);
+    expect(scanModels).toHaveLength(5);
     expect(options[options.length - 1].textContent).toBe("Custom…");
     expect(select.value).toBe(DEFAULT_SCAN_MODEL);
   });

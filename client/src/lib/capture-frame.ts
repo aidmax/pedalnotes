@@ -37,7 +37,7 @@ export function captureFrame(
   return dataUrl;
 }
 
-const CAMERA_ERROR_CODES: Record<string, ScanErrorCode> = {
+const cameraErrorCodes: Record<string, ScanErrorCode> = {
   NotAllowedError: "camera-denied",
   NotFoundError: "camera-not-found",
   NotReadableError: "camera-busy",
@@ -45,7 +45,7 @@ const CAMERA_ERROR_CODES: Record<string, ScanErrorCode> = {
 
 export function mapCameraError(err: unknown): ScanError {
   const name = err instanceof DOMException ? err.name : undefined;
-  return new ScanError((name && CAMERA_ERROR_CODES[name]) || "camera-unavailable");
+  return new ScanError((name && cameraErrorCodes[name]) || "camera-unavailable");
 }
 
 export async function openCamera(): Promise<MediaStream> {
