@@ -44,6 +44,7 @@ PedalNotes gives you a structured place to write down what matters most: how you
 - Fueling tracking (pre / during / post workout)
 - Real-time markdown preview
 - Copy to clipboard or download reports
+- Optional photo scan — point the in-app camera at a thermometer/hygrometer to fill in temperature and humidity (opt-in, bring your own OpenRouter key; the photo is never saved to your phone)
 - **PWA** — installs to your home screen, works fully offline, form data auto-saved so you never lose a draft
 - Zero cost to host on AWS Free Tier
 
@@ -106,7 +107,7 @@ WCBI
 ## Philosophy
 
 - **No backend** — zero servers, zero databases, zero ongoing costs
-- **Your data stays yours** — everything lives in your browser's localStorage
+- **Your data stays yours** — everything lives in your browser's localStorage (the optional photo scan sends one photo to OpenRouter each time you use it)
 - **Portable format** — markdown works everywhere, forever
 - **Self-hostable** — deploy to any static hosting (S3, Netlify, your own server)
 
