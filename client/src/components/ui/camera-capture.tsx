@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { captureFrame, openCamera } from "@/lib/capture-frame";
 import { ScanError } from "@/lib/scan-errors";
@@ -45,6 +46,10 @@ export function CameraCapture({ onCapture, onClose, onError }: CameraCaptureProp
       if (document.visibilityState === "hidden") interrupted();
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") finish(() => callbacksRef.current.onClose());
+    };
+    document.addEventListener("keydown", onKeyDown);
 
     openCamera()
       .then((stream) => {
@@ -67,6 +72,7 @@ export function CameraCapture({ onCapture, onClose, onError }: CameraCaptureProp
     return () => {
       cancelled = true;
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      document.removeEventListener("keydown", onKeyDown);
       stopStream();
     };
   }, [finish, stopStream]);
@@ -84,7 +90,9 @@ export function CameraCapture({ onCapture, onClose, onError }: CameraCaptureProp
     }
   }
 
-  return (
+  // Portaled to <body>: outside the form (no accidental submits) and outside the collapsible
+  // Environment section, so collapsing that section can never hide a running camera.
+  return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Camera" className="fixed inset-0 z-[60] flex flex-col bg-black">
       <div className="flex justify-end p-4">
         <button
@@ -113,6 +121,7 @@ export function CameraCapture({ onCapture, onClose, onError }: CameraCaptureProp
           className="h-20 w-20 rounded-full border-4 border-white bg-white/80 transition active:scale-95 disabled:opacity-40"
         />
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

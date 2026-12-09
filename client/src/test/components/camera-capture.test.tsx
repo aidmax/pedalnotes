@@ -24,7 +24,7 @@ async function renderCamera(stream: MediaStream) {
   const handlers = { onCapture: vi.fn(), onClose: vi.fn(), onError: vi.fn() };
   const utils = render(<CameraCapture {...handlers} />);
   await act(async () => {}); // let the stream attach
-  const video = utils.container.querySelector("video") as HTMLVideoElement;
+  const video = document.querySelector("video") as HTMLVideoElement;
   return { ...utils, ...handlers, video };
 }
 
@@ -79,6 +79,31 @@ describe("CameraCapture", () => {
     expect(track.stop).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onCapture).not.toHaveBeenCalled();
+  });
+
+  it("renders outside any surrounding form so collapsing a parent section cannot hide it", async () => {
+    vi.mocked(openCamera).mockResolvedValue(makeStream().stream);
+    const { container } = render(
+      <form>
+        <CameraCapture onCapture={vi.fn()} onClose={vi.fn()} onError={vi.fn()} />
+      </form>,
+    );
+    await act(async () => {});
+
+    const dialog = screen.getByRole("dialog", { name: "Camera" });
+    expect(container.contains(dialog)).toBe(false);
+    expect(dialog.parentElement).toBe(document.body);
+  });
+
+  it("Escape closes the viewfinder and stops tracks", async () => {
+    const { stream, track } = makeStream();
+    const { onClose, onError } = await renderCamera(stream);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onError).not.toHaveBeenCalled();
+    expect(track.stop).toHaveBeenCalled();
   });
 
   it("unmounting stops tracks without calling back", async () => {

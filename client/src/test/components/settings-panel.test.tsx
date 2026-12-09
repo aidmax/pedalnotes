@@ -85,6 +85,14 @@ describe("SettingsPanel", () => {
     expect(onSettingChange).toHaveBeenCalledWith("scanModel", "acme/vision-1");
   });
 
+  it("scrolls within the viewport when its content is taller than the screen", () => {
+    // jsdom has no layout, so this guards the classes that make a tall dialog scrollable on a small phone.
+    renderPanel({ photoScanEnabled: true });
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.className).toContain("max-h-");
+    expect(dialog.className).toContain("overflow-y-auto");
+  });
+
   it("a stored model outside the list shows as Custom… with its id in the field", () => {
     renderPanel({ photoScanEnabled: true, scanModel: "acme/vision-1" });
     expect((screen.getByLabelText("Scan model") as HTMLSelectElement).value).toBe("__custom__");
