@@ -10,6 +10,7 @@ export type ScanErrorCode =
   | "timeout"
   | "invalid-key"
   | "no-credit"
+  | "request-refused"
   | "rate-limited"
   | "model-unavailable"
   | "model-unsupported"
@@ -29,6 +30,8 @@ export const SCAN_ERROR_MESSAGES: Record<ScanErrorCode, string> = {
   timeout: "OpenRouter took too long to answer.",
   "invalid-key": "OpenRouter rejected the key. Check it in Settings.",
   "no-credit": "OpenRouter credit is used up.",
+  "request-refused":
+    "OpenRouter refused the request. Check the key's credit limit and permissions on OpenRouter.",
   "rate-limited": "Rate-limited, try again in a moment.",
   "model-unavailable": "That model isn't available. Choose another in Settings.",
   "model-unsupported": "This model can't read photos. Choose another in Settings.",

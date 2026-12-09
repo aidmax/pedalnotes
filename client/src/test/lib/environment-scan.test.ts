@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  SCAN_MAX_TOKENS,
   SCAN_TIMEOUT_MS,
   parseScanResponse,
   readingMessage,
@@ -64,6 +65,15 @@ describe("buildScanRequestBody via scanEnvironment", () => {
     expect(text).toContain("clock");
     expect(text).toContain("null");
     expect(text).toContain("°F");
+  });
+
+  it("bounds the completion with max_tokens so cost and budget estimates stay small", async () => {
+    const fetchFn = respond(200, ok('{"temperature_c":19,"humidity_percent":29}'));
+    await scanEnvironment({ apiKey: "k", model: "m", imageDataUrl: IMAGE, fetchFn });
+    const body = JSON.parse((fetchFn.mock.calls[0] as [string, RequestInit])[1].body as string);
+    expect(body.max_tokens).toBe(SCAN_MAX_TOKENS);
+    expect(SCAN_MAX_TOKENS).toBeGreaterThan(0);
+    expect(SCAN_MAX_TOKENS).toBeLessThanOrEqual(4096);
   });
 
   it("blank model falls back to the default", async () => {
@@ -143,8 +153,9 @@ describe("scanEnvironment outcomes", () => {
     [400, "model-unsupported"],
     [408, "timeout"],
     [500, "provider-error"],
-    [503, "provider-error"],
-    [403, "provider-error"],
+    [502, "provider-error"],
+    [503, "model-unavailable"], // OpenRouter: no provider meets the routing requirements
+    [403, "request-refused"], // OpenRouter: permissions, guardrail, moderation or a spent key limit
   ])("maps HTTP %i to %s", async (status, code) => {
     const fetchFn = respond(status, { error: { message: "nope" } });
     const failure = scanEnvironment({ apiKey: "k", model: "m", imageDataUrl: IMAGE, fetchFn });

@@ -2,6 +2,9 @@ import { SCAN_ERROR_MESSAGES, ScanError, type ScanErrorCode } from "@/lib/scan-e
 import { DEFAULT_SCAN_MODEL } from "@/lib/scan-models";
 
 export const SCAN_TIMEOUT_MS = 30_000;
+// The answer is ~30 tokens; the headroom is for reasoning models, whose thinking counts against this cap.
+// Bounding it also keeps OpenRouter's up-front cost estimate small for low-balance accounts.
+export const SCAN_MAX_TOKENS = 2000;
 
 const ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 
@@ -24,6 +27,7 @@ const SCAN_PROMPT = [
 export function buildScanRequestBody(model: string, imageDataUrl: string): object {
   return {
     model: model.trim() || DEFAULT_SCAN_MODEL,
+    max_tokens: SCAN_MAX_TOKENS,
     messages: [
       {
         role: "user",
@@ -120,9 +124,11 @@ const STATUS_TO_CODE: Record<number, ScanErrorCode> = {
   400: "model-unsupported",
   401: "invalid-key",
   402: "no-credit",
+  403: "request-refused", // permissions, guardrail, moderation, or a spent key limit
   404: "model-unavailable",
   408: "timeout",
   429: "rate-limited",
+  503: "model-unavailable", // no provider meets the routing requirements (e.g. no image support)
 };
 
 function isAbortError(err: unknown): boolean {
