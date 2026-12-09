@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import Home from "@/pages/home";
 import type { Settings } from "@/hooks/use-settings";
 
@@ -12,6 +12,7 @@ vi.mock("@/components/ui/camera-capture", () => ({
 }));
 
 const fetchMock = vi.fn();
+let consoleError: MockInstance;
 
 const answer = (content: string) =>
   new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
@@ -53,10 +54,12 @@ beforeEach(() => {
   localStorage.clear();
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
+  consoleError = vi.spyOn(console, "error").mockImplementation(() => {}); // failed scans log a redacted line
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  consoleError.mockRestore(); // not vi.restoreAllMocks(): it would also wipe the shared ResizeObserver mock
 });
 
 describe("Home environment photo scan", () => {

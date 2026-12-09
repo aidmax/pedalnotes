@@ -135,6 +135,21 @@ function isAbortError(err: unknown): boolean {
   return (err as { name?: string } | null)?.name === "AbortError";
 }
 
+// OpenRouter reports failures as { error: { message } }, at the top level or on the first choice.
+function errorMessageOf(body: unknown): string | undefined {
+  const root = asRecord(body);
+  const choice = Array.isArray(root?.choices) ? asRecord(root.choices[0]) : null;
+  const error = asRecord(root?.error) ?? asRecord(choice?.error);
+  return typeof error?.message === "string" ? error.message : undefined;
+}
+
+// Logs enough context to debug a failed scan locally. Never the key, never the image.
+function logFailure(detail: string, apiKey: string): void {
+  const key = apiKey.trim();
+  const withoutKey = key ? detail.split(key).join("[redacted]") : detail;
+  console.error("[environment-scan] request failed:", withoutKey.replace(/sk-or-[\w-]+/g, "[redacted]"));
+}
+
 export async function scanEnvironment(opts: {
   apiKey: string;
   model: string;
@@ -164,15 +179,27 @@ export async function scanEnvironment(opts: {
       body: JSON.stringify(buildScanRequestBody(model, imageDataUrl)),
       signal: controller.signal,
     });
-    if (!response.ok) throw new ScanError(statusToCode[response.status] ?? "provider-error");
-    return parseScanResponse(await response.json());
+    if (!response.ok) {
+      const message = errorMessageOf(await response.json().catch(() => undefined));
+      logFailure(`HTTP ${response.status}${message ? ` - ${message}` : ""}`, apiKey);
+      throw new ScanError(statusToCode[response.status] ?? "provider-error");
+    }
+    const body: unknown = await response.json();
+    const bodyError = errorMessageOf(body);
+    if (bodyError) logFailure(`error in response body - ${bodyError}`, apiKey);
+    return parseScanResponse(body);
   } catch (err) {
     if (err instanceof ScanError) throw err;
     if (isAbortError(err)) {
-      if (timedOut) throw new ScanError("timeout");
-      throw err; // the caller cancelled: let them ignore it
+      if (!timedOut) throw err; // the caller cancelled: let them ignore it
+      logFailure(`no answer within ${SCAN_TIMEOUT_MS} ms`, apiKey);
+      throw new ScanError("timeout");
     }
-    if (err instanceof SyntaxError) throw new ScanError("unreadable"); // body was not JSON
+    if (err instanceof SyntaxError) {
+      logFailure("response body was not JSON", apiKey);
+      throw new ScanError("unreadable");
+    }
+    logFailure(`request error - ${err instanceof Error ? err.message : String(err)}`, apiKey);
     throw new ScanError("network");
   } finally {
     clearTimeout(timer);

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import {
   SCAN_MAX_TOKENS,
   SCAN_TIMEOUT_MS,
@@ -24,8 +24,15 @@ function abortAwareFetch() {
   ) as unknown as typeof fetch;
 }
 
+let consoleError: MockInstance;
+
+beforeEach(() => {
+  consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("buildScanRequestBody via scanEnvironment", () => {
@@ -209,6 +216,68 @@ describe("scanEnvironment outcomes", () => {
     }).catch((e: Error) => e);
     expect(error).toBeInstanceOf(ScanError);
     expect((error as Error).message).not.toContain("sk-or-secret");
+  });
+});
+
+describe("failure logging", () => {
+  const logged = () => JSON.stringify(consoleError.mock.calls);
+
+  it("logs the status and OpenRouter's message for an HTTP failure, with the key redacted", async () => {
+    const fetchFn = respond(401, { error: { message: "bad key sk-or-secret" } });
+
+    await scanEnvironment({ apiKey: "sk-or-secret", model: "m", imageDataUrl: IMAGE, fetchFn }).catch(() => {});
+
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    expect(logged()).toContain("401");
+    expect(logged()).toContain("bad key");
+    expect(logged()).toContain("[redacted]");
+    expect(logged()).not.toContain("sk-or-secret");
+  });
+
+  it("redacts key-shaped strings even when they are not the configured key", async () => {
+    const fetchFn = respond(400, { error: { message: "token sk-or-v1-abc123 is invalid" } });
+
+    await scanEnvironment({ apiKey: "another-key", model: "m", imageDataUrl: IMAGE, fetchFn }).catch(() => {});
+
+    expect(logged()).toContain("is invalid");
+    expect(logged()).not.toContain("sk-or-v1-abc123");
+  });
+
+  it("logs an error reported inside an HTTP 200 body", async () => {
+    const fetchFn = respond(200, { error: { message: "upstream failed" } });
+
+    await scanEnvironment({ apiKey: "k", model: "m", imageDataUrl: IMAGE, fetchFn }).catch(() => {});
+
+    expect(logged()).toContain("upstream failed");
+  });
+
+  it("logs a network failure", async () => {
+    const fetchFn = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await scanEnvironment({ apiKey: "k", model: "m", imageDataUrl: IMAGE, fetchFn }).catch(() => {});
+
+    expect(logged()).toContain("Failed to fetch");
+  });
+
+  it("does not log on success or when the caller cancels", async () => {
+    await scanEnvironment({
+      apiKey: "k",
+      model: "m",
+      imageDataUrl: IMAGE,
+      fetchFn: respond(200, ok('{"temperature_c":19,"humidity_percent":29}')),
+    });
+    const controller = new AbortController();
+    const cancelled = scanEnvironment({
+      apiKey: "k",
+      model: "m",
+      imageDataUrl: IMAGE,
+      signal: controller.signal,
+      fetchFn: abortAwareFetch(),
+    });
+    controller.abort();
+    await cancelled.catch(() => {});
+
+    expect(consoleError).not.toHaveBeenCalled();
   });
 });
 
