@@ -8,7 +8,7 @@ Guidance for autonomous coding agents working in this repository.
 - Purpose: Training journal for cyclists; generates structured workout reflection markdown reports.
 - Data storage: Browser `localStorage` only.
 - Build output: Static files in `dist/`.
-- Main stack: React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui, Zod, React Hook Form, Vitest.
+- Main stack: React 19, TypeScript, Vite, Tailwind CSS, shadcn/ui, Zod, React Hook Form, Vitest.
 
 ## 2) Working Rules for Agents
 
