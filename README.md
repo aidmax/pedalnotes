@@ -20,12 +20,6 @@ Log structured workout reflections, track subjective feedback, and generate port
 
 **Your body is the most important sensor.**
 
-<p align="center">
-  <img src="assets/demo.gif" alt="PedalNotes Demo" width="600" />
-  <br />
-  <a href="https://youtu.be/rsJLUJeag1c"><em>Watch full demo on YouTube</em></a>
-</p>
-
 ## Why PedalNotes?
 
 Modern cycling drowns athletes in data — power meters, heart rate monitors, HRV sensors, training platforms. The numbers pile up, but the signal gets lost. Research consistently shows that subjective self-assessment (RPE, perceived fatigue, mood) is one of the most valuable and underused tools in endurance training:
@@ -39,9 +33,11 @@ PedalNotes gives you a structured place to write down what matters most: how you
 
 ## Features
 
-- Structured workout form with cycling-specific metrics (RPE, NP, TSS, HRV, RHR)
-- TrainerRoad-specific fields (RPE, Fatigue Detection System)
-- Fueling tracking (pre / during / post workout)
+- Three entry types: **Cycling**, **Rest Day**, and **Other** (yoga, MFR, strength, mobility)
+- Structured workout form with cycling-specific metrics (RPE, NP, TSS, HRV, rMSSD, RHR)
+- Optional TrainerRoad-specific fields (RPE, Fatigue Detection System — opt-in via Settings)
+- Fueling tracking (pre / during / post workout) and environment logging (temperature, humidity)
+- Daily notes and structured post-ride reflection (What Went Well, What Can Be Improved)
 - Real-time markdown preview
 - Copy to clipboard or download reports
 - Optional photo scan — point the in-app camera at a thermometer/hygrometer to fill in temperature and humidity (opt-in, bring your own OpenRouter key; the photo is never saved to your phone)
@@ -102,7 +98,7 @@ WCBI
 - Start earlier to avoid heat
 ```
 
-**Abbreviations:** G=Goal, R=RPE, F=Feel, Ci=Carb Intake (Pre/During/Post), NP=Normalized Power, TSS=Training Stress Score, Hr=Heart Rate, HRV=Heart Rate Variability, RHR=Resting Heart Rate, TR-RPE=TrainerRoad RPE, TR-LGT=TrainerRoad Light, WWW=What Went Well, WCBI=What Can Be Improved
+**Abbreviations:** G=Goal (or Activity), R=RPE, F=Feel, Ci=Carb Intake (Pre/During/Post), Temp=Temperature (°C), Hum=Humidity (%), NP=Normalized Power, TSS=Training Stress Score, Hr=Heart Rate, HRV=Heart Rate Variability, rMSSD=HRV Recovery Metric, RHR=Resting Heart Rate, TR-RPE=TrainerRoad RPE, TR-LGT=TrainerRoad Light, WWW=What Went Well, WCBI=What Can Be Improved
 
 ## Philosophy
 
@@ -131,7 +127,7 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed AWS S3 setup instructions.
 
 ## Tech Stack
 
-- React 18 + TypeScript + Vite
+- React 19 + TypeScript + Vite
 - Tailwind CSS + shadcn/ui
 - React Hook Form + Zod validation
 - Zero runtime dependencies on external services
@@ -141,7 +137,9 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed AWS S3 setup instructions.
 ```
 client/src/
 ├── pages/home.tsx       # Main workout form
-├── components/ui/       # shadcn/ui components
+├── components/ui/       # shadcn/ui, settings, and photo scan components
+├── hooks/               # Form persistence, section state, settings, theme, toast
+├── lib/                 # Photo scan helpers and localStorage utilities
 └── test/                # Vitest tests
 shared/
 └── schema-static.ts     # Zod validation schema
